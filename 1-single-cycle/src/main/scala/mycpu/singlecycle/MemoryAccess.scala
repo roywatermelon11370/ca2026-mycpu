@@ -67,7 +67,19 @@ class MemoryAccess extends Module {
   // addresses: `lane_strobe(i)` says whether lane i of that word is written, and `lane_data(i)`
   // is the byte that goes there. A lane that is not written may carry anything. A load writes no
   // lane, which is what makes its request a read (`riscv.MemReq`; bootcamp 2.8; handout §T1.4).
-  ?
+  io.misaligned := (io.load || io.store) && ((size === 1.U && offset(0)) || (size === 2.U && offset.orR))
+
+  val first = offset.pad(3)
+  val end   = first + bytes
+
+  for (i <- 0 until 4) {
+    val lane = i.U(3.W)
+    val index = (lane - first)(1, 0)
+
+    lane_strobe(i) := io.store && !io.misaligned && (lane >= first) && (lane < end)
+
+    lane_data(i) := Mux(lane_strobe(i), rs2_bytes(index), 0.U(8.W))
+  }
 
   val extend = Module(new riscv.LoadExtend)
   extend.io.funct3 := io.funct3
@@ -86,8 +98,18 @@ class MemoryAccess extends Module {
   // access to make; see the note on stray requests above this class. `access`, `done` and
   // `access_data` are as the header of this class describes them; `access_data` is taken before
   // any sign extension (`TrapRetire` in common/Sim.scala; bootcamp 5.4; handout §T1.4, §T1.5).
-  io.access         := ?
-  io.dmem.req.valid := ?
-  io.done           := ?
-  io.access_data    := ?
+  
+  io.access := io.enable && (io.load || io.store) && !io.misaligned
+  io.dmem.req.valid := io.access
+  io.done := !io.access || io.dmem.resp.valid
+
+  val raw_data = Mux(io.store, io.store_data, read_bytes)
+
+  val mask = MuxLookup(size, 0.U(32.W))(Seq(
+    0.U -> "h000000ff".U(32.W),
+    1.U -> "h0000ffff".U(32.W),
+    2.U -> "hffffffff".U(32.W)
+  ))
+
+  io.access_data := raw_data & mask
 }
