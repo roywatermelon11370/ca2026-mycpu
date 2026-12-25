@@ -329,13 +329,19 @@ class CPU(
   val mem_mip     = RegInit(0.U(32.W)) // mip at that decision
   val req_sent    = RegInit(false.B)   // MEM's request was accepted, and its response has not come
 
-  memory.io.enable     := mem.valid && !take_interrupt && !req_sent
+  // memory.io.enable     := mem.valid && !take_interrupt && !req_sent
+  memory.io.enable := mem.valid && !take_interrupt
   memory.io.load       := mm.d.load
   memory.io.store      := mm.d.store
   memory.io.funct3     := mm.d.funct3
   memory.io.addr       := mm.addr
   memory.io.store_data := mm.store_data
-  memory.io.dmem <> io.dmem
+  // memory.io.dmem <> io.dmem
+  io.dmem.req.valid := memory.io.dmem.req.valid && !req_sent
+  io.dmem.req.bits  := memory.io.dmem.req.bits
+
+  memory.io.dmem.req.ready := io.dmem.req.ready && !req_sent
+  memory.io.dmem.resp      := io.dmem.resp
   when(io.dmem.resp.valid)(req_sent := false.B).elsewhen(io.dmem.req.fire)(req_sent := true.B)
 
   val cmd = csr.io.csr.cmd
