@@ -41,11 +41,10 @@ static const char *const names[8] = {
 static volatile uint32_t divisor = 7u;
 
 // Custom workload: a fixed loop containing one unsigned division per iteration.
-__attribute__((noinline, noclone))
-static uint32_t work(void)
+__attribute__((noinline, noclone)) static uint32_t work(void)
 {
     uint32_t sum = 0;
-    #pragma GCC unroll 1
+#pragma GCC unroll 1
     for (uint32_t i = 1; i <= 8; i++) {
         sum += (21u * i) / divisor;
     }
@@ -81,9 +80,10 @@ int main(void)
 
     __asm__ volatile(ZICSR_ON
                      "csrw mcountinhibit, %0\n\t"
-                     "nop\n\t"
-                     ZICSR_OFF
-                     : : "r"(INHIBIT_ALL), "r"(result) : "memory");
+                     "nop\n\t" ZICSR_OFF
+                     :
+                     : "r"(INHIBIT_ALL), "r"(result)
+                     : "memory");
     c[0] = CSRR(mcycle);
     c[1] = CSRR(minstret);
     c[2] = CSRR(mhpmcounter3);
